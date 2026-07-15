@@ -1,0 +1,8 @@
+streamlit
+requests
+python-dotenv
+GitPython
+openai
+sentence-transformers
+torch
+transformers
