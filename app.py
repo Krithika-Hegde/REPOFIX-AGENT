@@ -310,6 +310,13 @@ if st.session_state.analysis_done:
                     else:
                         st.error("Patch validation failed.")
 
+                        # Debug: Show validation result details
+                        with st.expander("Debug: Validation Result Details"):
+                            st.write("Return code:", validation_result.get("return_code"))
+                            st.write("Passed:", validation_result.get("passed"))
+                            st.write("Stderr:", validation_result.get("stderr", ""))
+                            st.write("Full result:", validation_result)
+
                         validation_failure_analysis = analyze_failure(validation_result)
 
                         with st.expander("Show validation failure analysis"):
@@ -353,11 +360,14 @@ if st.session_state.analysis_done:
                                             repo_path=clone_path,
                                         )
 
-                                    st.session_state.generated_patch = new_patch
-                                    st.session_state.patch_apply_result = None
-                                    st.session_state.validation_result = None
-                                    st.success(f"New patch generated! Try applying it again.")
-                                    st.rerun()
+                                    if not new_patch or not new_patch.strip():
+                                        st.error("Failed to generate patch - patch is empty")
+                                    else:
+                                        st.session_state.generated_patch = new_patch
+                                        st.session_state.patch_apply_result = None
+                                        st.session_state.validation_result = None
+                                        st.success(f"New patch generated! Try applying it again.")
+                                        st.rerun()
 
                                 except Exception as error:
                                     st.error("Failed to generate retry patch.")

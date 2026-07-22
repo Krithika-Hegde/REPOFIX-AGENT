@@ -1,0 +1,10 @@
+diff --git a/app.py b/app.py
+index 0461cd2..d261a3f 100644
+--- a/app.py
++++ b/app.py
+@@ -1,4 +1,4 @@
+-import streamlit as st
++import streamlit as st  # Enhanced with logging for debugging (Issue #1)
+ from repofix.github_client import fetch_issue_with_comments
+ from repofix.repo_cloner import clone_repo
+ from repofix.code_indexer import find_python_files

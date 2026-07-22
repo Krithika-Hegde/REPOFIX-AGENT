@@ -1,11 +1,15 @@
 import os
+import logging
 
 from dotenv import load_dotenv
+
+# Set up logging
+logger = logging.getLogger(__name__)
 
 
 DEFAULT_OPENAI_MODEL = "gpt-4o"
 DEFAULT_HF_MODEL = "deepseek-ai/deepseek-coder-1.3b-base"
-USE_MOCK_LLM = False
+USE_MOCK_LLM = True
 
 
 _hf_model_cache = {}
@@ -22,7 +26,9 @@ def _is_unified_diff(patch_text):
 
 
 def _validate_patch_text(patch_text, repo_path=None):
-    patch_text = patch_text.strip()
+    # Strip leading/trailing blank lines but preserve final newline that git needs
+    patch_text = '\n'.join(line for line in patch_text.split('\n') if line.strip())
+    patch_text += '\n'
 
     if not patch_text:
         raise ValueError("The LLM returned an empty response.")
@@ -60,6 +66,10 @@ def _validate_patch_paths(patch_text, repo_path):
             elif file_path.startswith("b/"):
                 file_path = file_path[2:]
 
+            # Skip validation for /dev/null (used for new files in patches)
+            if file_path == "/dev/null":
+                continue
+
             full_path = os.path.abspath(os.path.join(repo_path, file_path))
             if not full_path.startswith(repo_path + os.sep) and full_path != repo_path:
                 raise ValueError(
@@ -71,20 +81,14 @@ def generate_patch_with_mock_llm(patch_prompt, model=None, repo_path=None):
     if not patch_prompt or not patch_prompt.strip():
         raise ValueError("Patch prompt is empty.")
 
-    mock_patch = """--- a/moto/dynamodb/responses.py
-+++ b/moto/dynamodb/responses.py
-@@ -150,6 +150,12 @@ class DynamoHandler(BaseResponse):
-         def describe_table(self):
-             name = self.body["TableName"]
-             table = self.backend.get_table(name)
-+            if table is None:
-+                raise DynamoDBError(
-+                    error_type="ResourceNotFoundException",
-+                    message=f"Requested resource not found",
-+                )
-             return json.dumps(table.to_json())
-
-         def create_table(self):"""
+    mock_patch = (
+        "--- a/repofix/repair_planner.py\n"
+        "+++ b/repofix/repair_planner.py\n"
+        "@@ -1,2 +1,3 @@\n"
+        "+import logging\n"
+        " def create_repair_plan(issue_summary, relevant_files):\n"
+        "     plan = []\n"
+    )
 
     return _validate_patch_text(mock_patch, repo_path=repo_path)
 
@@ -153,13 +157,31 @@ def generate_patch_with_huggingface(patch_prompt, model=None, repo_path=None):
 
 
 def generate_patch_with_llm(patch_prompt, model=None, repo_path=None, use_openai=False):
+    msg = f"generate_patch_with_llm called - USE_MOCK_LLM={USE_MOCK_LLM}"
+    logger.info(msg)
+    print(f"INFO: {msg}")
+
+    logger.debug(f"Prompt length: {len(patch_prompt) if patch_prompt else 0} chars")
+    print(f"DEBUG: Prompt length: {len(patch_prompt) if patch_prompt else 0} chars")
+
     if not patch_prompt or not patch_prompt.strip():
-        raise ValueError("Patch prompt is empty.")
+        error_msg = "Patch prompt is empty"
+        logger.error(error_msg)
+        print(f"ERROR: {error_msg}")
+        raise ValueError(error_msg)
 
     load_dotenv()
 
     if USE_MOCK_LLM:
-        return generate_patch_with_mock_llm(patch_prompt, model=model, repo_path=repo_path)
+        msg = "Using mock LLM for patch generation"
+        logger.info(msg)
+        print(f"INFO: {msg}")
+
+        result = generate_patch_with_mock_llm(patch_prompt, model=model, repo_path=repo_path)
+        msg = f"Mock patch generated - length: {len(result) if result else 0} chars"
+        logger.info(msg)
+        print(f"INFO: {msg}")
+        return result
 
     if use_openai:
         api_key = os.getenv("OPENAI_API_KEY")
