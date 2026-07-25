@@ -1,3 +1,4 @@
+import logging
 def create_repair_plan(issue_summary, relevant_files):
     plan = []
 
